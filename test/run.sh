@@ -76,6 +76,7 @@ transfer() {                               # transfer <name> <exit code> <text> 
 transfer "a good transfer"                       0 "INSTALLED" 1 "good"
 transfer "refused once: tried again"             0 "INSTALLED" 2 "refused good"
 transfer "refused every time: gives up"          2 "The cube refused" 3 "refused refused refused good"
+transfer "refused: says what the cube may be doing" 0 "optimizing its storage" 2 "refused good"
 transfer "broken off half way: not tried again"  2 "not installed" 1 "broken good"
 cat > "$t/token.py" <<'P'
 import os, socket, subprocess, sys

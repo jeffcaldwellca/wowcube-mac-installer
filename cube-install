@@ -150,8 +150,8 @@ for try in 1 2 3; do
         exit 0
     fi
     refused || break
-    [ "$try" = 3 ] && fail "The cube refused the app three times, before anything was sent. Go to its main menu, or restart it, then try again. Logs: $upload_log, $bridge_log" 2
-    echo "the cube refused, nothing was sent: trying again"; sleep "${WAIT_AGAIN:-5}"
+    [ "$try" = 3 ] && fail "The cube refused the app three times, before anything was sent. If it says that it is optimizing its storage, wait until that is done. Otherwise go to its main menu, or restart it. Then try again. Logs: $upload_log, $bridge_log" 2
+    echo "the cube refused, nothing was sent. If it says that it is optimizing its storage, let it finish. Trying again in ${WAIT_AGAIN:-20} seconds"; sleep "${WAIT_AGAIN:-20}"
 done
 grep -E 'Upload (interrupted|start failed)|connect|closed|err' "$upload_log" | grep -v 'connecting to' | tail -3
 tail -2 "$bridge_log"

@@ -49,11 +49,11 @@ With several paired cubes, choose one: `--cube AA:BB:CC:DD:EE:FF` (`--list` show
 
 | Message | Try |
 |---|---|
-| no connection to the cube | Wake the cube, move it closer, close the phone app, run it again. |
+| no connection to the cube | Wake the cube, move it closer, close the phone app, run it again. It may also be busy optimizing its storage: let it finish. |
 | serial channel refused | Restart the cube. |
 | no paired cube | Pair it (see Setup). macOS may ask whether your terminal may use Bluetooth: allow it in System Settings > Privacy & Security > Bluetooth. |
 | not a complete WOWCube app | The file is damaged, or not an `.oct` file. Build it again. |
-| the cube refused | The cube said no before anything was sent (`-2045` in the log). It is tried three times by itself. If that does not help, go to the cube's main menu or restart it. |
+| the cube refused | The cube said no before anything was sent (`-2045` or `-2046` in the log). It is tried three times by itself. If the cube says that it is optimizing its storage, wait until that is done, then run it again. Otherwise go to the cube's main menu or restart it. |
 | not installed | The transfer broke off. Run it again; the logs are in `build/`. |
 | has the kit changed? | WowCube changed its kit and this project needs an update. |
 
