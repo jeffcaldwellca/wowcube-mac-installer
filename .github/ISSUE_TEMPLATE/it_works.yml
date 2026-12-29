@@ -1,0 +1,25 @@
+name: It works on mine
+description: Tell others which Macs and cubes work
+title: "Works on: "
+labels: [works]
+body:
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: MacBook Air M2, macOS 26.5
+    validations:
+      required: true
+  - type: input
+    id: cube
+    attributes:
+      label: Cube software version
+  - type: input
+    id: app
+    attributes:
+      label: Size of the app, and the speed it printed
+      placeholder: 6 MB, 38 KB/s
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that was odd or hard to understand?

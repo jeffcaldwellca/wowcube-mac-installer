@@ -1,12 +1,29 @@
-# wowcube-mac-installer
+# WOWCube Mac Installer
 
-Installs an app you built (`.oct`) on a WOWCube **directly from a Mac, over Bluetooth**: no phone, no QR code, no upload to a server.
+[![Tests](https://github.com/jeffcaldwellca/wowcube-mac-installer/actions/workflows/test.yml/badge.svg)](https://github.com/jeffcaldwellca/wowcube-mac-installer/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/jeffcaldwellca/wowcube-mac-installer)](https://github.com/jeffcaldwellca/wowcube-mac-installer/releases)
+[![Licence: GPL v2 or later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
+
+**Put your own games on a WOWCube straight from your Mac, over Bluetooth.** No phone, no QR code, no upload to a server.
+
+```console
+$ ./cube-install my_game.oct
+app: My Game, 18134916 bytes
+connecting to My WOWCube
+connected: channel 6, 889 B packets
+sending: keep the cube awake and close
+Upload complete: 18134916 bytes in 388.54s (45.6 KB/s)
+INSTALLED: the cube confirmed the whole file. If it is not in the menu, restart the cube.
+```
+
+It is made for people who write games for the WOWCube on a Mac: change something, build, and try it on the cube a few minutes later.
+It works for any `.oct` file, whatever made it.
 
 > **Unofficial and experimental.** Not made or endorsed by the makers of WOWCube. So far it has been used on one Mac (Apple silicon,
-> macOS 26.5) with one cube (OctaviOS, simulator kit 1.2), for apps from 6 to 18 MB. Intel Macs and other cubes are untested. Use it at your own risk.
+> macOS 26.5) with one cube (OctaviOS, simulator kit 1.2), for apps from 6 to 18 MB. Intel Macs and other cubes are untested. Use it at
+> your own risk, and please [say how it went](https://github.com/jeffcaldwellca/wowcube-mac-installer/issues/new/choose) on yours.
 
-Made for people who write games for the WOWCube on a Mac: change something, build, and try it on the cube a few minutes later. It works for
-any `.oct` file, whatever made it.
+[Setup](#setup) | [Install an app](#install-an-app) | [If it does not work](#if-it-does-not-work) | [Building the game itself](#building-the-game-itself) | [How it works](#how-it-works) | [Contributing](CONTRIBUTING.md)
 
 ## What you need
 
@@ -17,15 +34,17 @@ any `.oct` file, whatever made it.
 
 ## Setup
 
-In the folder of this project:
+**1. Download** this project, and WowCube's kit into it:
 
 ```bash
+git clone https://github.com/jeffcaldwellca/wowcube-mac-installer
+cd wowcube-mac-installer
 git clone https://github.com/wowcube/wowcube-create
 ```
 
-If you already have the kit, use `--kit <folder>` or `export WOWCUBE_KIT=<folder>` instead.
+If you already have the kit, skip the last line and use `--kit <folder>` or `export WOWCUBE_KIT=<folder>`.
 
-Then pair the cube once: wake it, open System Settings > Bluetooth and connect it. If it is not listed by name:
+**2. Pair the cube** once: wake it, open System Settings > Bluetooth and connect it. If it is not listed by name:
 
 ```bash
 ./cube-install --scan
@@ -39,11 +58,14 @@ Then pair the cube once: wake it, open System Settings > Bluetooth and connect i
 ```
 
 Keep the cube awake and close to the Mac, and close the WOWCube app on your phone. The first run takes longer, because it builds a small
-Docker image. The transfer runs at about 35-40 KB/s: 1 MB takes about half a minute, 18 MB about 8 minutes.
+Docker image. The transfer runs at about 35-45 KB/s: 1 MB takes about half a minute, 18 MB 6 to 9 minutes.
 
 `INSTALLED` means that the cube confirmed the whole file. If the app is not in the menu, restart the cube.
 An app replaces the one on the cube that has the same `APP_GUID1` (in the game's `app_metadata.h`), so give every new game its own.
 With several paired cubes, choose one: `--cube AA:BB:CC:DD:EE:FF` (`--list` shows them).
+
+For scripts, the exit code is 0 if the app was installed, 1 for a setup problem or a bad file, 2 if the transfer failed, and 3 if there was
+no connection to the cube.
 
 ## If it does not work
 
@@ -57,8 +79,7 @@ With several paired cubes, choose one: `--cube AA:BB:CC:DD:EE:FF` (`--list` show
 | not installed | The transfer broke off. Run it again; the logs are in `build/`. |
 | has the kit changed? | WowCube changed its kit and this project needs an update. |
 
-Reporting a problem? Say which Mac, macOS and cube software you have, and add both logs. They contain your cube's name and Bluetooth address:
-remove those if you like.
+Still stuck? [Open an issue](https://github.com/jeffcaldwellca/wowcube-mac-installer/issues/new/choose). The form asks for what is needed.
 
 Removing apps is not possible from here; use the WOWCube app on your phone.
 

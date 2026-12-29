@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Jeff Caldwell
 # A small Linux in which WowCube's uploader runs. The uploader is not part of this image: cube-install mounts it.
 FROM --platform=linux/amd64 ubuntu:22.04
 RUN apt-get update -qq \

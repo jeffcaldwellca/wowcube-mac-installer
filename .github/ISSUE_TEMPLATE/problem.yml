@@ -1,0 +1,33 @@
+name: It does not work
+description: The app did not get onto the cube, or something else went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Have a look at [If it does not work](https://github.com/jeffcaldwellca/wowcube-mac-installer#if-it-does-not-work) first. The cube is often just asleep or busy.
+  - type: textarea
+    id: output
+    attributes:
+      label: What did you run, and what did it print?
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS version
+      placeholder: MacBook Air M2, macOS 26.5
+    validations:
+      required: true
+  - type: input
+    id: cube
+    attributes:
+      label: Cube software version, and what the cube showed on its screens
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Run this in the project's folder and paste what it prints. It hides the cube's Bluetooth address. Your cube's name may still be in there: remove it if you like.
+        `cat build/bridge.log build/upload.log | tr '\r' '\n' | sed -E 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/(address)/g' | (head -20; echo ...; tail -20)`
+      render: text
