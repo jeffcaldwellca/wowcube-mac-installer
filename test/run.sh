@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT
 # Tests without a cube. Nothing here uses Bluetooth.
 #   test/run.sh                                  options, damaged files, missing kit, and refused or broken transfers with a stand-in for Docker and the cube
 #   test/run.sh <project> <app_name> <app.oct>   also sends app.oct to WowCube's simulator, which plays <project>/<app_name>

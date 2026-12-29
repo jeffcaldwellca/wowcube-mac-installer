@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Jeff Caldwell
 // Finds and pairs a cube, for when System Settings does not list it by name.
 //   cubepair --scan                looks for devices for 15 s: address, name

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: MIT
 // Copyright (C) 2026 Jeff Caldwell
 // Carries bytes between one local TCP client (WowCube's uploader in Docker, see cube-install) and a cube.
 //   cubebridge --list                 paired devices: address, connected 0/1, name

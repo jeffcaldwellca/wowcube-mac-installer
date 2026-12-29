@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/jeffcaldwellca/wowcube-mac-installer/actions/workflows/test.yml/badge.svg)](https://github.com/jeffcaldwellca/wowcube-mac-installer/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/jeffcaldwellca/wowcube-mac-installer)](https://github.com/jeffcaldwellca/wowcube-mac-installer/releases)
-[![Licence: GPL v2 or later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](#licence)
 
 **Put your own games on a WOWCube straight from your Mac, over Bluetooth.** No phone, no QR code, no upload to a server.
 
@@ -119,4 +119,7 @@ running. Take an app under 3 MB: the simulated cube is only on for 75 seconds. N
 
 ## Licence
 
-Copyright (C) 2026 Jeff Caldwell. GPL-2.0-or-later, see `LICENSE`. This covers the files in this project only, not WowCube's kit.
+Copyright (c) 2026 Jeff Caldwell. [MIT](LICENSE): use it in anything you like, if you keep the copyright notice.
+
+One file is different: `src/btshim.c` is under [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt), like the Linux Bluetooth library (BlueZ) whose
+headers it is built with. None of this covers WowCube's kit, or changes anything for the games you install.

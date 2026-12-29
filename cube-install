@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: MIT
 # Copyright (C) 2026 Jeff Caldwell
 # Installs an app on a WOWCube from a Mac, over Bluetooth. See README.md.
 set -uo pipefail

@@ -19,4 +19,4 @@ It has to work with what macOS has: bash 3.2, the system's Python 3, Swift from 
 - **Nothing from WowCube's kit in this repository.** It has no licence that allows it. People download it themselves.
 - **No firmware.** Only the uploader's option for apps is used, so that a mistake here stays away from the cube's own software.
 
-Contributions are under the licence of the project, GPL-2.0-or-later.
+Contributions are under the licence of the file they change: MIT, and GPL-2.0-or-later for `src/btshim.c`.
