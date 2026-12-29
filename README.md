@@ -19,6 +19,8 @@ INSTALLED: the cube confirmed the whole file. If it is not in the menu, restart 
 It is made for people who write games for the WOWCube on a Mac: change something, build, and try it on the cube a few minutes later.
 It works for any `.oct` file, whatever made it.
 
+**It needs a cube with OctaviOS**, such as the Rubik's Founders Edition. Older cubes with CubiOS can't run `.oct` apps.
+
 > **Unofficial and experimental.** Not made or endorsed by the makers of WOWCube. So far it has been used on one Mac (Apple silicon,
 > macOS 26.5) with one cube (OctaviOS, simulator kit 1.2), for apps from 6 to 18 MB. Intel Macs and other cubes are untested. Use it at
 > your own risk, and please [say how it went](https://github.com/jeffcaldwellca/wowcube-mac-installer/issues/new/choose) on yours.
