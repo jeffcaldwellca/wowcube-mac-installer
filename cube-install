@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Jeff Caldwell
+# Installs an app on a WOWCube from a Mac, over Bluetooth. See README.md.
+set -uo pipefail
+
+usage() {
+    cat <<'T'
+usage: cube-install <app.oct> [--cube <address>] [--kit <folder>]
+       cube-install --list             paired cubes
+       cube-install --scan             Bluetooth devices nearby
+       cube-install --pair <address>   pair a cube that System Settings does not show
+
+  --cube   which cube, as AA:BB:CC:DD:EE:FF; not needed if exactly one is paired
+  --kit    your copy of github.com/wowcube/wowcube-create (or set WOWCUBE_KIT; default: ./wowcube-create next to this script)
+  --tcp    host:port of a simulated cube instead, for tests
+
+exit: 0 installed | 1 setup problem or bad file | 2 the transfer failed | 3 no connection to the cube
+T
+}
+fail() { echo "ERROR: $1" >&2; exit "${2:-1}"; }
+
+self="${BASH_SOURCE[0]}"
+while [ -L "$self" ]; do link="$(readlink "$self")"; case "$link" in /*) self="$link";; *) self="$(dirname "$self")/$link";; esac; done
+here="$(cd "$(dirname "$self")" && pwd)"
+work="$here/build"
+image=wowcube-mac-installer
+kit="${WOWCUBE_KIT:-$here/wowcube-create}"
+oct='' cube='' tcp='' action=install
+
+need() { [ $# -ge 2 ] && [ -n "$2" ] || fail "$1 needs a value"; }
+is_address() { [[ "$1" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || fail "not a Bluetooth address: $1 (it looks like AA:BB:CC:DD:EE:FF)"; }
+[ $# -gt 0 ] || { usage; exit 1; }
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage; exit 0;;
+        --list|--scan) action="${1#--}"; shift;;
+        --pair) need "$@"; is_address "$2"; action=pair; cube="$2"; shift 2;;
+        --cube) need "$@"; is_address "$2"; cube="$2"; shift 2;;
+        --kit) need "$@"; kit="$2"; shift 2;;
+        --tcp) need "$@"; tcp="$2"; shift 2;;
+        -*) fail "unknown option $1 (see --help)";;
+        *) [ -z "$oct" ] || fail "one app at a time"; oct="$1"; shift;;
+    esac
+done
+[ "$(uname)" = Darwin ] || fail "this is for macOS"
+xcode-select -p >/dev/null 2>&1 || fail "the Xcode command line tools are missing: xcode-select --install"
+mkdir -p "$work" || fail "cannot write to $work"
+
+build() {                                  # build <program> <source>
+    [ -x "$work/$1" ] && [ ! "$here/src/$2" -nt "$work/$1" ] && return
+    swiftc -O -suppress-warnings -o "$work/$1" "$here/src/$2" \
+        -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker "$here/src/Info.plist" || fail "$2 does not build"
+}
+cubes() { "$work/cubebridge" --list | awk -F '\t' 'tolower($3) ~ /^wow/'; }
+
+case "$action" in
+    list) build cubebridge bridge.swift; found="$(cubes)"
+          [ -n "$found" ] || { echo "no paired cube: pair it in System Settings > Bluetooth, or see --scan and --pair"; exit 3; }
+          printf '%s\n' "$found" | awk -F '\t' '{print $1 "\t" $3 ($2 ? "\t(connected)" : "")}'; exit 0;;
+    scan) build cubepair pair.swift; exec "$work/cubepair" --scan;;
+    pair) build cubepair pair.swift; exec "$work/cubepair" "$cube";;
+esac
+
+# ---- the app file: only a complete app pack is ever sent
+[ -n "$oct" ] || fail "which app? (see --help)"
+[ -f "$oct" ] || fail "no such file: $oct"
+oct="$(cd "$(dirname "$oct")" && pwd)/$(basename "$oct")"
+case "$oct" in *[:,]*) fail "the path must not contain ':' or ',': $oct";; esac
+python3 - "$oct" <<'P' || fail "not a complete WOWCube app (.oct), nothing was sent"
+import struct, sys, zlib
+b = open(sys.argv[1], "rb").read()
+ok = (sys.argv[1].endswith(".oct") and len(b) > 232 and b[:4] == bytes.fromhex("cc0000bb")
+      and struct.unpack_from("<I", b, 52)[0] == len(b)                  # size
+      and struct.unpack_from("<I", b, 4)[0] == zlib.crc32(b[8:]))       # checksum
+if not ok: sys.exit(1)
+print(f"app: {b[56:136].split(bytes(1))[0].decode(errors='replace')}, {len(b)} bytes")
+P
+
+# ---- WowCube's uploader, from the user's own copy of the kit, checked against the kit's manifest
+[ -d "$kit/simulator/dist" ] || fail "WowCube's kit is not at $kit
+  git clone https://github.com/wowcube/wowcube-create \"$here/wowcube-create\"
+  or give its place with --kit <folder>"
+version="$(cd "$kit/simulator/dist" && printf '%s\n' */ | tr -d / | sort -V | tail -1)"
+archive="$kit/simulator/dist/$version/linux/wowcube-sim-linux.tar.gz"
+want="$(sed -n 's/^linux=\([0-9a-f]*\).*/\1/p' "$kit/simulator/dist/$version/manifest.txt" 2>/dev/null)"
+[ -f "$archive" ] && [ -n "$want" ] || fail "no Linux simulator in the kit (version $version): has the kit changed?"
+[ "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = "$want" ] || fail "the kit's Linux archive does not match its manifest: download the kit again"
+tar xzf "$archive" -C "$work" wowcube-sim-linux/spptest || fail "no uploader (spptest) in the kit's Linux archive: has the kit changed?"
+
+command -v docker >/dev/null || fail "Docker is missing: https://www.docker.com/products/docker-desktop"
+docker info >/dev/null 2>&1 || fail "Docker is not running: start Docker Desktop"
+docker build -q --platform linux/amd64 -t "$image" "$here/src" >/dev/null 2>"$work/docker.log" || { tail -5 "$work/docker.log"; fail "the Docker image does not build (log: $work/docker.log)"; }
+
+# ---- which cube
+build cubebridge bridge.swift
+if [ -n "$tcp" ]; then
+    link=(--tcp "$tcp"); cube=02:00:00:00:00:01
+else
+    if [ -z "$cube" ]; then
+        found="$(cubes)"
+        case "$(printf '%s' "$found" | grep -c .)" in
+            0) fail "no paired cube: pair it in System Settings > Bluetooth, or see --scan and --pair" 3;;
+            1) cube="$(printf '%s' "$found" | cut -f1)";;
+            *) printf '%s\n' "$found" | cut -f1,3; fail "several cubes are paired: choose one with --cube <address>";;
+        esac
+    fi
+    link=(--mac "$cube")
+fi
+
+# ---- the bridge connects to the cube, then the uploader talks to the cube through it
+bridge_log="$work/bridge.log"; upload_log="$work/upload.log"; name="$image-$$"; bridge=''
+limit=$(( 90 + $(stat -f %z "$oct") / 10000 ))         # seconds; about 35 KB/s are usual
+stop_bridge() { [ -z "$bridge" ] || { kill "$bridge" 2>/dev/null; wait "$bridge" 2>/dev/null; bridge=''; }; }
+trap 'stop_bridge; docker rm -f "$name" >/dev/null 2>&1' EXIT
+trap 'exit 130' INT TERM
+transfer() {                               # one try; what happened is in the two logs
+    : > "$bridge_log"
+    "$work/cubebridge" "${link[@]}" > "$bridge_log" 2>&1 & bridge=$!
+    for _ in $(seq 1 160); do
+        grep -q '^READY' "$bridge_log" && break
+        kill -0 "$bridge" 2>/dev/null || break
+        sleep 0.25
+    done
+    port="$(sed -n 's/^READY //p' "$bridge_log")"
+    [ -n "$port" ] || { cat "$bridge_log"; fail "no connection to the cube: wake it, hold it close to the Mac, close the phone app, then try again" 3; }
+    grep -v '^READY' "$bridge_log"
+    echo "sending: keep the cube awake and close"
+    docker run --rm --name "$name" --platform linux/amd64 \
+        --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp -w /tmp \
+        -e BRIDGE_HOST=host.docker.internal -e BRIDGE_PORT="$port" \
+        -v "$work/wowcube-sim-linux/spptest:/kit/spptest:ro" -v "$oct:/app.oct:ro" \
+        "$image" timeout "$limit" stdbuf -oL /kit/spptest --mac "$cube" --long-timeout --software /app.oct > "$upload_log" 2>&1
+    stop_bridge
+}
+refused() { grep -q 'Upload interrupted' "$upload_log" && ! grep -qE 'emit:[1-9]' "$upload_log"; }      # before the first piece of the app was sent. The cube sometimes does this, and takes the same app a moment later
+
+for try in 1 2 3; do
+    transfer
+    if grep -q 'Upload complete' "$upload_log"; then
+        grep 'Upload complete' "$upload_log" | sed 's/^\[mgr\] //'
+        echo "INSTALLED: the cube confirmed the whole file. If it is not in the menu, restart the cube."
+        exit 0
+    fi
+    refused || break
+    [ "$try" = 3 ] && fail "The cube refused the app three times, before anything was sent. Go to its main menu, or restart it, then try again. Logs: $upload_log, $bridge_log" 2
+    echo "the cube refused, nothing was sent: trying again"; sleep "${WAIT_AGAIN:-5}"
+done
+grep -E 'Upload (interrupted|start failed)|connect|closed|err' "$upload_log" | grep -v 'connecting to' | tail -3
+tail -2 "$bridge_log"
+fail "not installed. Logs: $upload_log, $bridge_log" 2
