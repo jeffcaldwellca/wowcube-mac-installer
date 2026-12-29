@@ -3,7 +3,7 @@
 Installs an app you built (`.oct`) on a WOWCube **directly from a Mac, over Bluetooth**: no phone, no QR code, no upload to a server.
 
 > **Unofficial and experimental.** Not made or endorsed by the makers of WOWCube. So far it has been used on one Mac (Apple silicon,
-> macOS 26.5) with one cube (OctaviOS, simulator kit 1.2), for apps from 2 to 18 MB. Intel Macs and other cubes are untested. Use it at your own risk.
+> macOS 26.5) with one cube (OctaviOS, simulator kit 1.2), for apps from 6 to 18 MB. Intel Macs and other cubes are untested. Use it at your own risk.
 
 Made for people who write games for the WOWCube on a Mac: change something, build, and try it on the cube a few minutes later. It works for
 any `.oct` file, whatever made it.
