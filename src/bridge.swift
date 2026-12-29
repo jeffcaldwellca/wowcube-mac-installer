@@ -4,7 +4,8 @@
 //   cubebridge --list                 paired devices: address, connected 0/1, name
 //   cubebridge --mac AA:BB:CC:DD:EE:FF   Bluetooth serial port (RFCOMM) of a paired cube
 //   cubebridge --tcp host:port        a simulated cube instead (WOWCUBE_BT_IMITATION=1), for tests
-// Connects to the cube first, then prints "READY <port>". Ends when either side closes. Never sends anything itself.
+// Connects to the cube first, then prints "READY <port>". The client has to begin with the 32 characters of $BRIDGE_TOKEN; anyone else is turned away.
+// Ends when either side closes. Never sends anything itself.
 import Foundation
 import IOBluetooth
 
@@ -52,9 +53,19 @@ if arg.count == 2, arg[1] == "--list" {
 guard arg.count == 3 else { die("usage: cubebridge --list | --mac <address> | --tcp <host:port>", 2) }
 
 func serve(ready: @escaping (Int32) -> Void) {      // accepts one client on a background thread
+    let token = Array((ProcessInfo.processInfo.environment["BRIDGE_TOKEN"] ?? "").utf8); if token.count != 32 { die("BRIDGE_TOKEN is not set", 2) }
     let (l, port) = tcp("127.0.0.1", 0, listen: true)
     print("READY \(port)")
-    Thread.detachNewThread { let c = accept(l, nil, nil); close(l); if c < 0 { die("accept") }; var on: Int32 = 1; setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &on, 4); ready(c) }
+    Thread.detachNewThread {
+        while true {
+            let c = accept(l, nil, nil); if c < 0 { die("accept") }
+            var on: Int32 = 1, wait = timeval(tv_sec: 3, tv_usec: 0), said = [UInt8](repeating: 0, count: 32), n = 0
+            setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &on, 4); setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+            while n < 32 { let k = said.withUnsafeMutableBytes { read(c, $0.baseAddress! + n, 32 - n) }; if k <= 0 { break }; n += k }
+            if n != 32 || zip(said, token).reduce(UInt8(0), { $0 | ($1.0 ^ $1.1) }) != 0 { close(c); print("turned away a program that is not ours"); continue }
+            wait.tv_sec = 0; setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size)); close(l); ready(c); return
+        }
+    }
 }
 
 if arg[1] == "--tcp" {

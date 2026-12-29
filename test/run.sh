@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"; I="$here/cube-install"; kit="${WOWCUBE
 t="$(mktemp -d)"; bad=0; sim=''
 stop_sim() {                               # only the simulator started below (the kit's stop.sh does not work with macOS's sed)
     [ -n "$sim" ] || return
-    local pid; pid="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["pid"])' "$t/sim/run_info.json" 2>/dev/null)"
+    local pid; pid="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["pid"])' "$t/sim/run_info.json" 2>/dev/null)"
     [ -n "$pid" ] && { : > "$t/sim/stop_requested"; kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null; }
     wait $sim 2>/dev/null; sim=''
 }
@@ -21,7 +21,7 @@ check() {                                  # check <name> <exit code> <text in t
     if [ $r = "$code" ] && [[ "$out" == *"$text"* ]]; then echo "ok    $name"; else echo "WRONG $name (exit $r, wanted $code)"; printf '%s\n' "$out" | tail -5; bad=1; fi
 }
 
-python3 - "$t" <<'P'
+python3 -I - "$t" <<'P'
 import struct, sys, zlib
 b = bytearray(4096); b[:4] = bytes.fromhex("cc0000bb"); b[56:65] = b"Test pack"
 struct.pack_into("<I", b, 52, len(b)); struct.pack_into("<I", b, 4, zlib.crc32(b[8:]))
@@ -51,17 +51,20 @@ echo "linux=$(shasum -a 256 "$t/kit/simulator/dist/1.0/linux/wowcube-sim-linux.t
 cat > "$t/bin/docker" <<'D'
 #!/usr/bin/env bash
 # the n-th `docker run` does what the n-th word of $PLAN says
+[ "$1" = rm ] && kill "$(cat "$PLAN_AT.pid")" 2>/dev/null
 [ "$1" = run ] || exit 0
+echo $$ > "$PLAN_AT.pid"
 echo run >> "$PLAN_AT"; what="$(echo "$PLAN" | cut -d' ' -f"$(grep -c . "$PLAN_AT")")"
 echo "[mgr] Upload started: name='app.oct' type=7 sz=4096 chunk:0 segs:143"; echo "[mgr] TxnState: 10 -> 20 (chunk:0 emit:0/143)"
 case "$what" in
     good) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; echo "[mgr] Upload complete: 4096 bytes in 0.10s (40.0 KB/s)";;
     refused) echo "[mgr] TxnState: 20 -> 0 (chunk:0 emit:0/143)"; echo "[mgr] Upload interrupted: result=-2045 step=20";;
+    asleep) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; kill "$(cat "$STAND_IN")"; exec sleep 40;;
     broken) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; echo "[mgr] Upload interrupted: result=-2045 step=40";;
 esac
 D
 chmod +x "$t/bin/docker"
-python3 -c '
+python3 -I -c '
 import socket, sys
 s = socket.create_server(("127.0.0.1", 0)); open(sys.argv[1], "w").write(str(s.getsockname()[1])); kept = []
 while True: kept.append(s.accept())' "$t/port" & cube=$!
@@ -74,7 +77,25 @@ transfer "a good transfer"                       0 "INSTALLED" 1 "good"
 transfer "refused once: tried again"             0 "INSTALLED" 2 "refused good"
 transfer "refused every time: gives up"          2 "The cube refused" 3 "refused refused refused good"
 transfer "broken off half way: not tried again"  2 "not installed" 1 "broken good"
-kill $cube 2>/dev/null; wait $cube 2>/dev/null
+cat > "$t/token.py" <<'P'
+import os, socket, subprocess, sys
+s = socket.create_server(("127.0.0.1", 0)); T = "0123456789abcdef" * 2
+b = subprocess.Popen([sys.argv[1], "--tcp", "127.0.0.1:%d" % s.getsockname()[1]], stdout=subprocess.PIPE, text=True, env={**os.environ, "BRIDGE_TOKEN": T}); cube, _ = s.accept(); cube.settimeout(5)
+port = int(b.stdout.readline().split()[1])
+def say(x): c = socket.create_connection(("127.0.0.1", port), timeout=5); c.sendall(x); return c
+def shut(c):
+    try: return c.recv(1) == b""
+    except ConnectionResetError: return True
+ok = shut(say(b"f" * 32 + b"evil")); c = say(T.encode() + b"hello"); ok = ok and cube.recv(99) == b"hello"; cube.sendall(b"hi"); ok = ok and c.recv(99) == b"hi"; b.kill(); print("token fine" if ok else "token wrong")
+P
+check "only our own program may use the bridge"  0 "token fine" python3 -I "$t/token.py" "$t/copy/build/cubebridge"
+check "the bridge wants a token"                 2 "BRIDGE_TOKEN" env -u BRIDGE_TOKEN "$t/copy/build/cubebridge" --tcp "127.0.0.1:$(cat "$t/port")"
+mkdir "$t/trap"; echo 'print("planted code ran")' | tee "$t/trap/struct.py" "$t/trap/zlib.py" > /dev/null; trapped() { (cd "$t/trap" && "$I" "$t/good.oct" "${none[@]}") | grep -c planted; }
+check "a planted python file is not run"         1 "0" trapped
+echo $cube > "$t/cube.pid"; before=$SECONDS
+STAND_IN="$t/cube.pid" transfer "the cube goes away: does not wait for ever" 2 "not installed" 1 "asleep"
+[ $((SECONDS - before)) -lt 20 ] || { echo "WRONG waited $((SECONDS - before)) s for a cube that was gone"; bad=1; }
+wait $cube 2>/dev/null
 
 if [ $# = 3 ]; then
     app="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"; at=127.0.0.1:5362
@@ -83,7 +104,7 @@ if [ $# = 3 ]; then
     for _ in $(seq 1 60); do lsof -nP -iTCP:5362 -sTCP:LISTEN >/dev/null 2>&1 && break; kill -0 $sim 2>/dev/null || { echo "WRONG the simulator did not start:"; tail -3 "$t/sim.log"; exit 1; }; sleep 0.5; done; sleep 3
     check "app sent to the simulated cube" 0 "INSTALLED" "$I" "$app" --kit "$kit" --tcp $at
     stop_sim
-    python3 - "$app" "$t/sim" <<'P' || bad=1
+    python3 -I - "$app" "$t/sim" <<'P' || bad=1
 import glob, sys
 b = open(sys.argv[1], "rb").read(); f = glob.glob(sys.argv[2] + "/work/*.raw")
 n = sum(b in open(x, "rb").read() for x in f)

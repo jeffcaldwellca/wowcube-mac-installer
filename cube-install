@@ -67,7 +67,7 @@ esac
 [ -f "$oct" ] || fail "no such file: $oct"
 oct="$(cd "$(dirname "$oct")" && pwd)/$(basename "$oct")"
 case "$oct" in *[:,]*) fail "the path must not contain ':' or ',': $oct";; esac
-python3 - "$oct" <<'P' || fail "not a complete WOWCube app (.oct), nothing was sent"
+python3 -I - "$oct" <<'P' || fail "not a complete WOWCube app (.oct), nothing was sent"
 import struct, sys, zlib
 b = open(sys.argv[1], "rb").read()
 ok = (sys.argv[1].endswith(".oct") and len(b) > 232 and b[:4] == bytes.fromhex("cc0000bb")
@@ -112,6 +112,8 @@ fi
 bridge_log="$work/bridge.log"; upload_log="$work/upload.log"; name="$image-$$"; bridge=''
 limit=$(( 90 + $(stat -f %z "$oct") / 10000 ))         # seconds; about 35 KB/s are usual
 stop_bridge() { [ -z "$bridge" ] || { kill "$bridge" 2>/dev/null; wait "$bridge" 2>/dev/null; bridge=''; }; }
+export BRIDGE_TOKEN; BRIDGE_TOKEN="$(python3 -I -c 'import secrets; print(secrets.token_hex(16))')"      # only our uploader may use the bridge. In the environment, because everyone on this Mac can read the arguments of a program
+[ ${#BRIDGE_TOKEN} = 32 ] || fail "no random number from python3"
 trap 'stop_bridge; docker rm -f "$name" >/dev/null 2>&1' EXIT
 trap 'exit 130' INT TERM
 transfer() {                               # one try; what happened is in the two logs
@@ -128,10 +130,15 @@ transfer() {                               # one try; what happened is in the tw
     echo "sending: keep the cube awake and close"
     docker run --rm --name "$name" --platform linux/amd64 \
         --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp -w /tmp \
-        -e BRIDGE_HOST=host.docker.internal -e BRIDGE_PORT="$port" \
+        -e BRIDGE_HOST=host.docker.internal -e BRIDGE_PORT="$port" -e BRIDGE_TOKEN \
         -v "$work/wowcube-sim-linux/spptest:/kit/spptest:ro" -v "$oct:/app.oct:ro" \
-        "$image" timeout "$limit" stdbuf -oL /kit/spptest --mac "$cube" --long-timeout --software /app.oct > "$upload_log" 2>&1
-    stop_bridge
+        "$image" timeout "$limit" stdbuf -oL /kit/spptest --mac "$cube" --long-timeout --software /app.oct > "$upload_log" 2>&1 & uploader=$!
+    left=10                                # the uploader does not notice when the cube is gone: ten seconds to finish, then it is stopped
+    while kill -0 "$uploader" 2>/dev/null; do
+        kill -0 "$bridge" 2>/dev/null || { left=$((left - 1)); [ $left -gt 0 ] || docker rm -f "$name" >/dev/null 2>&1; }
+        sleep 1
+    done
+    wait "$uploader"; stop_bridge
 }
 refused() { grep -q 'Upload interrupted' "$upload_log" && ! grep -qE 'emit:[1-9]' "$upload_log"; }      # before the first piece of the app was sent. The cube sometimes does this, and takes the same app a moment later
 

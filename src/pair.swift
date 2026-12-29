@@ -23,8 +23,11 @@ final class Scan: NSObject, IOBluetoothDeviceInquiryDelegate {
 
 final class Pairing: NSObject, IOBluetoothDevicePairDelegate {
     func devicePairingUserConfirmationRequest(_ s: Any!, numericValue n: BluetoothNumericValue) {
-        print("accepting code \(n)")
-        (s as? IOBluetoothDevicePair)?.replyUserConfirmation(true)
+        let pair = s as? IOBluetoothDevicePair
+        print("\(pair?.device()?.name ?? "?") \(colons(pair?.device()?.addressString)) offers code \(String(format: "%06u", n)). If the cube shows a code, it must be the same.\nPair with it? [y/N] ", terminator: ""); fflush(stdout)
+        let yes = ["y", "yes"].contains((readLine() ?? "").trimmingCharacters(in: .whitespaces).lowercased())
+        pair?.replyUserConfirmation(yes)
+        if !yes { print("not paired"); pair?.stop(); exit(1) }
     }
     func devicePairingPINCodeRequest(_ s: Any!) {
         print("ERROR the cube asks for a PIN, which is not supported")

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jeff Caldwell
 // Stands in for libbluetooth and is preloaded into WowCube's uploader: its Bluetooth serial (RFCOMM) sockets become TCP
-// connections to the bridge on the Mac ($BRIDGE_HOST:$BRIDGE_PORT). The bridge looks up the cube's real serial service,
+// connections to the bridge on the Mac ($BRIDGE_HOST:$BRIDGE_PORT), which first wants to hear $BRIDGE_TOKEN. The bridge looks up the cube's real serial service,
 // so the service discovery (SDP) functions here just answer "channel 1".
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <stdint.h>
@@ -59,7 +60,18 @@ int connect(int s, const struct sockaddr *a, socklen_t n)
         return real(s, a, n);
     if (bridge_address(&t))
         return -1;
-    return real(s, (struct sockaddr *)&t, sizeof t);
+    const char *token = getenv("BRIDGE_TOKEN");
+    int flags = fcntl(s, F_GETFL), r;
+    fcntl(s, F_SETFL, flags & ~O_NONBLOCK);      // the bridge is on this machine: wait for it, so that the token goes first
+    r = real(s, (struct sockaddr *)&t, sizeof t);
+    if (!r && (!token || send(s, token, strlen(token), MSG_NOSIGNAL) != (ssize_t)strlen(token))) {
+        errno = ECONNREFUSED;
+        r = -1;
+    }
+    int e = errno;
+    fcntl(s, F_SETFL, flags);
+    errno = e;
+    return r;
 }
 
 int bind(int s, const struct sockaddr *a, socklen_t n)

@@ -87,13 +87,14 @@ cube-install
 
 **Safety.** Only the uploader's option for apps (`--software`) is used, never those for firmware. An app file is checked (type, size,
 checksum) before anything is sent, and the uploader is checked against the kit's own manifest. It runs in a container without extra rights.
-The bridge listens only on this Mac (127.0.0.1) and only for one connection.
+The bridge listens only on this Mac (127.0.0.1), and only for a client that knows a secret made for this one transfer.
 
 ## Tests
 
 `test/run.sh` checks options, damaged files, and refused and broken transfers, with stand-ins for Docker and the cube. It takes a few
 seconds and also runs on GitHub. With a project from the kit it also sends an app to WowCube's simulator:
-`test/run.sh <project folder> <app_name> <app.oct>`. Neither needs a cube.
+`test/run.sh <project folder> <app_name> <app.oct>`. Build that project for the simulator first (the kit's `tools/sim/build_game.sh`), and have Docker
+running. Neither needs a cube.
 
 ## Licence
 
