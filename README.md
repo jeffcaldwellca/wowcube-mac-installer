@@ -91,10 +91,10 @@ The bridge listens only on this Mac (127.0.0.1), and only for a client that know
 
 ## Tests
 
-`test/run.sh` checks options, damaged files, and refused and broken transfers, with stand-ins for Docker and the cube. It takes a few
-seconds and also runs on GitHub. With a project from the kit it also sends an app to WowCube's simulator:
+`test/run.sh` checks options, damaged files, and refused and broken transfers, with stand-ins for Docker and the cube. It takes half a
+minute and also runs on GitHub. With a project from the kit it also sends an app to WowCube's simulator:
 `test/run.sh <project folder> <app_name> <app.oct>`. Build that project for the simulator first (the kit's `tools/sim/build_game.sh`), and have Docker
-running. Neither needs a cube.
+running. Take an app under 3 MB: the simulated cube is only on for 75 seconds. Neither needs a cube.
 
 ## Licence
 

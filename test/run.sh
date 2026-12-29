@@ -59,7 +59,7 @@ echo "[mgr] Upload started: name='app.oct' type=7 sz=4096 chunk:0 segs:143"; ech
 case "$what" in
     good) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; echo "[mgr] Upload complete: 4096 bytes in 0.10s (40.0 KB/s)";;
     refused) echo "[mgr] TxnState: 20 -> 0 (chunk:0 emit:0/143)"; echo "[mgr] Upload interrupted: result=-2045 step=20";;
-    asleep) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; kill "$(cat "$STAND_IN")"; exec sleep 40;;
+    asleep) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; port="$(printf '%s\n' "$@" | sed -n 's/^BRIDGE_PORT=//p')"; exec 3<>"/dev/tcp/127.0.0.1/$port"; printf %s "$BRIDGE_TOKEN" >&3; sleep 1; kill "$(cat "$STAND_IN")"; exec sleep 40;;
     broken) echo "[mgr] TxnState: 30 -> 40 (chunk:0 emit:143/143)"; echo "[mgr] Upload interrupted: result=-2045 step=40";;
 esac
 D
